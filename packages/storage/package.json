@@ -1,0 +1,1 @@
+{"name":"@esa/storage","private":true,"dependencies":{"dexie":"^4.4.7","zod":"^4.6.7"}}
