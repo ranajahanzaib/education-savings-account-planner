@@ -1,0 +1,5 @@
+{
+  "name": "@esa/domain",
+  "private": true,
+  "exports": "./src/index.ts"
+}

@@ -1,1 +1,28 @@
-{"name":"esa-wallet","private":true,"scripts":{"dev":"pnpm --filter web dev","build":"pnpm --filter web build","lint":"eslint .","typecheck":"pnpm --filter web typecheck","test":"vitest run","test:e2e":"playwright test"},"devDependencies":{"@axe-core/playwright":"^4.14.1","@playwright/test":"^1.66.1","@testing-library/react":"^16.3.3","@types/node":"^26.6.12","@types/react":"^19.3.4","@types/react-dom":"^19.3.0","eslint":"^9.39.5","eslint-config-next":"^16.5.3","prettier":"^3.10.3","typescript":"^6.0.3","vitest":"^5.1.2","wrangler":"^4.176.0"}}
+{
+  "name": "esa-wallet",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "lint": "eslint .",
+    "typecheck": "pnpm --filter web typecheck",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.0"
+  }
+}
