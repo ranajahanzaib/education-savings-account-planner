@@ -8,7 +8,9 @@
     "typecheck": "pnpm --filter web typecheck",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "preview": "node scripts/preview.mjs",
+    "test:rules": "vitest run packages/program-rules/src/packs.test.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
@@ -19,6 +21,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",

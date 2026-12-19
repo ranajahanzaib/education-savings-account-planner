@@ -1,8 +1,18 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { RuleReview } from "./components/rule-review";
+import { RulesWorkspace } from "./components/rules-workspace";
+import { ScenarioTools } from "./components/scenarios";
+import { CategoryDetail } from "./components/category-detail";
+import {
+  ChecklistWorkspace,
+  taskCount,
+} from "./components/checklist-workspace";
+import { ReportWorkspace } from "./components/report-workspace";
+import { FundingHistory, MonthlyTimeline } from "./components/funding-history";
 import { useForm } from "react-hook-form";
 import { format, parseISO } from "date-fns";
-import { expenseCsv } from "../../packages/reporting/src";
+
 import { Button } from "./components/ui/button";
 import { ConfirmDialog } from "./components/ui/confirm-dialog";
 import {
@@ -19,6 +29,7 @@ import {
   ArrowUpRight,
   ShieldCheck,
   Menu,
+  PanelLeftClose,
 } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import {
@@ -28,6 +39,7 @@ import {
   money,
   cents,
   reference,
+  receivedTotal,
   totals,
   uid,
   type Profile,
@@ -35,9 +47,17 @@ import {
   type Expense,
   type Category,
 } from "../../packages/domain/src";
-import { db } from "../../packages/storage/src";
+import {
+  db,
+  saveProfile,
+  recoverPendingWrites,
+} from "../../packages/storage/src";
 import { backupSchema } from "../../packages/storage/src/backup";
-import { evaluate, ceilings } from "../../packages/compliance-engine/src";
+import {
+  evaluate,
+  ceilings,
+  revalidateExpense,
+} from "../../packages/compliance-engine/src";
 import { eligibility } from "../../packages/program-rules/src/categories";
 import { packs, sources } from "../../packages/program-rules/src";
 const nav = [
@@ -66,20 +86,6 @@ const kindNames: Record<Kind, string> = {
   iep: "Private school with qualifying IEP",
   home: "Homeschool or other eligible setting",
 };
-const checklist = [
-  "Verify program eligibility",
-  "Review application or recertification window",
-  "Prepare requested documents",
-  "Confirm educational setting",
-  "Complete required steps in official portal",
-  "Verify expense eligibility",
-  "Verify provider approval",
-  "Check category restrictions",
-  "Confirm available funds",
-  "Record purchase date and amount",
-  "Record provider and transaction reference",
-  "Preserve supporting evidence",
-];
 const blankExpense = (): Expense => ({
   id: uid(),
   name: "",
@@ -91,6 +97,7 @@ const blankExpense = (): Expense => ({
   approved: false,
   condition: false,
   related: false,
+  relationship: "unknown",
   receipt: "",
 });
 function demoProfiles(): Profile[] {
@@ -141,6 +148,27 @@ function demoProfiles(): Profile[] {
       status: "Pending verification",
     },
   ];
+  c.plans[0].allocations = {
+    ...emptyAlloc(),
+    Materials: 60000,
+    Tutoring: 50000,
+    Other: 15000,
+  };
+  c.expenses.push(
+    ...[
+      ["Fictional curriculum", "Materials", "Instructional materials", 20000],
+      ["Fictional tutoring", "Tutoring", "Private tutoring", 10000],
+      ["Fictional assessment", "Other", "Academic assessment", 5000],
+    ].map(([name, category, subcategory, amount]) => ({
+      ...blankExpense(),
+      name: String(name),
+      provider: "Fictional provider",
+      category: category as Category,
+      subcategory: String(subcategory),
+      cents: Number(amount),
+      status: "Pending verification" as const,
+    })),
+  );
   return [a, b, c];
 }
 function download(name: string, data: string, type: string) {
@@ -156,6 +184,10 @@ export default function Wallet({ section }: { section: string }) {
     [ready, setReady] = useState(false),
     [theme, setTheme] = useState("dark"),
     [menu, setMenu] = useState(false),
+    [collapsed, setCollapsed] = useState(false),
+    [statusFilter, setStatusFilter] = useState("All"),
+    [dateFilter, setDateFilter] = useState(""),
+    [sort, setSort] = useState("Newest"),
     [saved, setSaved] = useState(""),
     [step, setStep] = useState(0),
     [draft, setDraft] = useState<Profile | null>(null),
@@ -167,17 +199,8 @@ export default function Wallet({ section }: { section: string }) {
     [notice, setNotice] = useState("");
   useEffect(() => {
     (async () => {
-      let list = await db.profiles.toArray();
-      if (
-        !list.length &&
-        !localStorage.getItem("initialized") &&
-        section === "dashboard"
-      ) {
-        list = demoProfiles();
-        await db.profiles.bulkPut(list);
-        localStorage.setItem("selected", list[0].id);
-        localStorage.setItem("initialized", "yes");
-      }
+      await recoverPendingWrites();
+      const list = await db.profiles.toArray();
       setProfiles(list);
       setSelected(localStorage.getItem("selected") || list[0]?.id || "");
       setTheme(localStorage.getItem("theme") || "dark");
@@ -185,28 +208,32 @@ export default function Wallet({ section }: { section: string }) {
     })();
   }, []);
   useEffect(() => {
-    document.documentElement.dataset.theme =
-      theme === "system"
-        ? matchMedia("(prefers-color-scheme: light)").matches
-          ? "light"
-          : "dark"
-        : theme;
+    if (!ready) return;
+    const media = matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      document.documentElement.dataset.theme =
+        theme === "system"
+          ? matchMedia("(prefers-color-scheme: light)").matches
+            ? "light"
+            : "dark"
+          : theme;
+    };
+    apply();
+    media.addEventListener("change", apply);
     localStorage.setItem("theme", theme);
-  }, [theme]);
-  const { register, reset, trigger } = useForm<{ name: string }>({
+    return () => media.removeEventListener("change", apply);
+  }, [theme, ready]);
+  const { register, setValue, trigger } = useForm<{ name: string }>({
     defaultValues: { name: "" },
   });
-  useEffect(() => {
-    reset({ name: expense?.name || "" });
-  }, [expense?.id, reset]);
   const p =
     profiles.find((x) => x.id === selected && !x.archived) ||
     profiles.find((x) => !x.archived);
   async function persist(next: Profile) {
-    await db.profiles.put(next);
     setProfiles((old) => [...old.filter((x) => x.id !== next.id), next]);
     setSelected(next.id);
     localStorage.setItem("selected", next.id);
+    await saveProfile(next);
     setSaved(
       new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     );
@@ -216,22 +243,30 @@ export default function Wallet({ section }: { section: string }) {
       setHistory((h) => [...h, p]);
       setFuture([]);
     }
-    void persist(next);
+    return persist(next);
   }
   function start() {
     setDraft(makeProfile("Student", "standard", "2026-27"));
     setStep(0);
     location.href = "/onboarding/";
   }
-  function demo() {
-    void persist(demoProfiles()[0]);
+  async function demo() {
+    const samples = demoProfiles();
+    await db.profiles.bulkPut(samples);
+    setProfiles((old) => [...old, ...samples]);
+    setSelected(samples[0].id);
+    localStorage.setItem("selected", samples[0].id);
     localStorage.setItem("initialized", "yes");
+    if (section !== "dashboard") location.href = "/";
   }
   function link(s: string) {
     return s === "dashboard" ? "/" : "/" + s + "/";
   }
   const t = p ? totals(p) : null;
   const cap = p ? ceilings(p) : null;
+  const pack = packs.find(
+    (x) => x.year === p?.year && x.state === (p?.state || "TX"),
+  );
   const active = t?.plan;
   const title = nav.find((n) => n[0] === section)?.[1] || "Program setup";
   const moneyField = (
@@ -247,17 +282,37 @@ export default function Wallet({ section }: { section: string }) {
         type="number"
         min="0"
         step=".01"
+        key={label + ":" + String(value)}
         defaultValue={value === null ? "" : (value / 100).toFixed(2)}
-        onBlur={(e) =>
-          change(nullable && !e.target.value ? null : cents(e.target.value))
-        }
+        onBlur={(e) => {
+          const next =
+            nullable && !e.target.value ? null : cents(e.target.value);
+          if (next !== value) change(next);
+        }}
       />
     </label>
   );
   async function saveExpense(status: Expense["status"]) {
-    if (!(await trigger("name"))) return;
+    setValue("name", expense?.name || "");
+    if (!(await trigger("name"))) {
+      setNotice("Enter a description.");
+      return;
+    }
     if (!p || !expense || !expense.name || expense.cents <= 0) return;
-    const e = { ...expense, status };
+    const e = {
+      ...expense,
+      status,
+      scenarioId: expense.scenarioId || p.active,
+      validationHistory: [
+        ...(expense.validationHistory || []),
+        ...(expense.validation ? [expense.validation] : []),
+      ],
+      validation: {
+        version: "tx-2",
+        evaluatedAt: new Date().toISOString(),
+        results: evaluate(p, expense, expense.id),
+      },
+    };
     if (
       status === "Planned" &&
       evaluate(p, e, e.id).some((r) => r.status !== "Passes configured checks")
@@ -265,7 +320,10 @@ export default function Wallet({ section }: { section: string }) {
       setNotice("Resolve the checks or save as pending verification.");
       return;
     }
-    update({ ...p, expenses: [...p.expenses.filter((x) => x.id !== e.id), e] });
+    await update({
+      ...p,
+      expenses: [...p.expenses.filter((x) => x.id !== e.id), e],
+    });
     setExpense(null);
     setNotice("Expense saved locally.");
   }
@@ -276,25 +334,78 @@ export default function Wallet({ section }: { section: string }) {
         <label>
           Description
           <input
-            {...register("name", {
-              required: true,
-              onChange: (e) => setExpense({ ...expense, name: e.target.value }),
-            })}
+            {...register("name", { required: true })}
+            value={expense.name}
+            onChange={(e) => {
+              setValue("name", e.target.value);
+              setExpense({ ...expense, name: e.target.value });
+            }}
             required
           />
         </label>
         <label>
           Category
           <select
+            aria-label="Category"
             value={expense.category}
             onChange={(e) =>
-              setExpense({ ...expense, category: e.target.value as Category })
+              setExpense({
+                ...expense,
+                category: e.target.value as Category,
+                subcategory: "",
+                condition: false,
+              })
             }
           >
             {categories.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
+        </label>
+        <label>
+          Subcategory
+          <select
+            aria-label="Subcategory"
+            value={expense.subcategory || ""}
+            onChange={(e) =>
+              setExpense({ ...expense, subcategory: e.target.value })
+            }
+          >
+            <option value="">Select a type</option>
+            {eligibility[expense.category].subcategories.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Relationship to participant
+          <select
+            aria-label="Relationship to participant"
+            value={expense.relationship || "unknown"}
+            onChange={(e) =>
+              setExpense({
+                ...expense,
+                relationship: e.target.value as Expense["relationship"],
+                related: e.target.value === "prohibited",
+              })
+            }
+          >
+            <option value="unknown">Unsure</option>
+            <option value="none">Outside prohibited relationship</option>
+            <option value="prohibited">
+              Within third degree by blood or marriage
+            </option>
+          </select>
+        </label>
+        <label>
+          Provider verification date (optional)
+          <input
+            type="date"
+            value={expense.providerVerifiedAt || ""}
+            onChange={(e) =>
+              setExpense({ ...expense, providerVerifiedAt: e.target.value })
+            }
+          />
         </label>
         <label>
           Amount in dollars
@@ -339,7 +450,7 @@ export default function Wallet({ section }: { section: string }) {
         {eligibility[expense.category].conditions} · Texas Education Code{" "}
         {eligibility[expense.category].reference}
       </p>
-      {(["approved", "condition", "related"] as const).map((k, i) => (
+      {(["approved", "condition"] as const).map((k, i) => (
         <label className="check" key={k}>
           <input
             type="checkbox"
@@ -355,6 +466,54 @@ export default function Wallet({ section }: { section: string }) {
           }
         </label>
       ))}
+      {expense.category === "Therapies" && (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!expense.educationalPurpose}
+              onChange={(e) =>
+                setExpense({ ...expense, educationalPurpose: e.target.checked })
+              }
+            />
+            Purpose is educational
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={!!expense.coverageConfirmed}
+              onChange={(e) =>
+                setExpense({ ...expense, coverageConfirmed: e.target.checked })
+              }
+            />
+            Cost is not covered by applicable insurance or public benefits
+          </label>
+        </>
+      )}
+      {expense.category === "Technology" && (
+        <label>
+          Educational requirement evidence
+          <select
+            aria-label="Educational requirement evidence"
+            value={expense.technologyEvidence || "unknown"}
+            onChange={(e) =>
+              setExpense({
+                ...expense,
+                technologyEvidence: e.target
+                  .value as Expense["technologyEvidence"],
+              })
+            }
+          >
+            <option value="unknown">Unconfirmed</option>
+            <option value="required">
+              Required by education provider or vendor
+            </option>
+            <option value="prescribed">
+              Prescribed by physician for education
+            </option>
+          </select>
+        </label>
+      )}
       <div aria-live="polite">
         {evaluate(p, expense, expense.id).map((r, i) => (
           <p className="result" key={i}>
@@ -376,7 +535,7 @@ export default function Wallet({ section }: { section: string }) {
     </section>
   );
   return (
-    <div className="shell">
+    <div className={collapsed ? "shell collapsed" : "shell"}>
       <aside className={menu ? "sidebar open" : "sidebar"}>
         <div className="brand">
           <div className="brandmark">
@@ -410,6 +569,13 @@ export default function Wallet({ section }: { section: string }) {
       <div className="main">
         <header>
           <button
+            className="ghost desktop-toggle"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setCollapsed(!collapsed)}
+          >
+            <PanelLeftClose size={18} />
+          </button>
+          <button
             className="ghost mobile"
             aria-label="Toggle navigation"
             onClick={() => setMenu(!menu)}
@@ -426,6 +592,8 @@ export default function Wallet({ section }: { section: string }) {
                 value={p.id}
                 onChange={(e) => {
                   setSelected(e.target.value);
+                  setHistory([]);
+                  setFuture([]);
                   localStorage.setItem("selected", e.target.value);
                 }}
               >
@@ -446,7 +614,8 @@ export default function Wallet({ section }: { section: string }) {
                   const year = e.target.value;
                   const existing = profiles.find(
                     (x) =>
-                      x.nickname === p.nickname &&
+                      (x.studentGroupId || x.id) ===
+                        (p.studentGroupId || p.id) &&
                       x.year === year &&
                       !x.archived,
                   );
@@ -456,7 +625,9 @@ export default function Wallet({ section }: { section: string }) {
                   } else if (
                     confirm("Create a separate plan for this academic year?")
                   ) {
-                    void persist(makeProfile(p.nickname, p.kind, year));
+                    const next = makeProfile(p.nickname, p.kind, year);
+                    next.studentGroupId = p.studentGroupId || p.id;
+                    void persist(next);
                   }
                 }}
               >
@@ -498,7 +669,7 @@ export default function Wallet({ section }: { section: string }) {
           )}
           {!ready ? (
             <p>Loading workspace…</p>
-          ) : section === "onboarding" || (!p && section === "dashboard") ? (
+          ) : section === "onboarding" || !p ? (
             <section className="panel onboarding">
               {!draft ? (
                 <>
@@ -588,6 +759,23 @@ export default function Wallet({ section }: { section: string }) {
                   )}
                   {step === 2 && (
                     <div className="fields">
+                      <label>
+                        Funding status
+                        <select
+                          value={draft.fundingStatus || "Estimated"}
+                          onChange={(e) => {
+                            const value = e.target
+                              .value as Profile["fundingStatus"];
+                            setDraft((d) =>
+                              d ? { ...d, fundingStatus: value } : d,
+                            );
+                          }}
+                        >
+                          <option>Estimated</option>
+                          <option>Confirmed</option>
+                          <option>Receiving transfers</option>
+                        </select>
+                      </label>
                       {moneyField(
                         "Confirmed annual award (leave blank if unknown)",
                         draft.award,
@@ -610,8 +798,8 @@ export default function Wallet({ section }: { section: string }) {
                   {step === 3 && (
                     <>
                       <p>
-                        Choose initial category allocations, or leave them at
-                        zero.
+                        Choose relevant categories and optional initial
+                        allocations.
                       </p>
                       <div className="fields">
                         {categories.map((c) => (
@@ -637,12 +825,14 @@ export default function Wallet({ section }: { section: string }) {
                   )}
                   {step === 4 && (
                     <p>
-                      {kindNames[draft.kind]} · Texas {draft.year} ·{" "}
+                      {kindNames[draft.kind]} · Texas {draft.year} · Received{" "}
+                      {money(receivedTotal(draft))} · Carryover{" "}
+                      {money(draft.carry)} · Spent {money(draft.priorSpent)} ·{" "}
                       {money(
                         draft.award ?? reference(draft.kind, draft.year) ?? 0,
                       )}{" "}
                       {draft.award === null ? "reference only" : "confirmed"} ·
-                      Rule pack tx-1. Verify current guidance before spending.
+                      Rule pack tx-2. Verify current guidance before spending.
                     </p>
                   )}
                   <div className="actions">
@@ -709,7 +899,7 @@ export default function Wallet({ section }: { section: string }) {
                             "Annual award",
                             p.award === null ? "Unconfirmed" : money(p.award),
                           ],
-                          ["Received", money(p.received)],
+                          ["Received", money(receivedTotal(p))],
                           ["Spent", money(t.spent)],
                           ["Committed", money(t.planned)],
                         ].map(([l, v]) => (
@@ -733,60 +923,59 @@ export default function Wallet({ section }: { section: string }) {
                         </div>
                         <div className="chartrow">
                           <div className="chart">
-                            <ResponsiveContainer width="100%" height={220}>
-                              <PieChart>
-                                <Pie
-                                  data={
-                                    [
-                                      ...categories.map((c) => ({
-                                        name: c,
-                                        value: active?.allocations[c] || 0,
-                                      })),
-                                      {
-                                        name: "Unallocated",
-                                        value: Math.max(0, t.unallocated),
-                                      },
-                                    ].filter((x) => x.value > 0).length
-                                      ? [
-                                          ...categories.map((c) => ({
-                                            name: c,
-                                            value: active?.allocations[c] || 0,
-                                          })),
-                                          {
-                                            name: "Unallocated",
-                                            value: Math.max(0, t.unallocated),
-                                          },
-                                        ]
-                                      : [{ name: "Unallocated", value: 1 }]
-                                  }
-                                  innerRadius={72}
-                                  outerRadius={96}
-                                  paddingAngle={2}
-                                  dataKey="value"
-                                  stroke="none"
-                                >
-                                  {colors.map((c, i) => (
-                                    <Cell key={i} fill={c} />
-                                  ))}
-                                </Pie>
-                                <Tooltip formatter={(v) => money(Number(v))} />
-                              </PieChart>
-                            </ResponsiveContainer>
+                            <PieChart width={220} height={220}>
+                              <Pie
+                                isAnimationActive={false}
+                                data={
+                                  [
+                                    ...categories.map((c) => ({
+                                      name: c,
+                                      value: active?.allocations[c] || 0,
+                                    })),
+                                    {
+                                      name: "Unallocated",
+                                      value: Math.max(0, t.unallocated),
+                                    },
+                                  ].filter((x) => x.value > 0).length
+                                    ? [
+                                        ...categories.map((c) => ({
+                                          name: c,
+                                          value: active?.allocations[c] || 0,
+                                        })),
+                                        {
+                                          name: "Unallocated",
+                                          value: Math.max(0, t.unallocated),
+                                        },
+                                      ]
+                                    : [{ name: "Unallocated", value: 1 }]
+                                }
+                                innerRadius={72}
+                                outerRadius={96}
+                                paddingAngle={2}
+                                dataKey="value"
+                                stroke="none"
+                              >
+                                {colors.map((c, i) => (
+                                  <Cell key={i} fill={c} />
+                                ))}
+                              </Pie>
+                              <Tooltip formatter={(v) => money(Number(v))} />
+                            </PieChart>
                           </div>
                           <div className="legend">
-                            {[...categories, "Unallocated"].map((c, i) => (
-                              <a href="/planner/" key={c}>
-                                <i style={{ background: colors[i] }} />
-                                <span>{c}</span>
-                                <b>
-                                  {money(
-                                    c === "Unallocated"
-                                      ? t.unallocated
-                                      : active?.allocations[c as Category] || 0,
-                                  )}
-                                </b>
-                              </a>
+                            {categories.map((c, i) => (
+                              <CategoryDetail
+                                key={c}
+                                profile={p}
+                                category={c}
+                                color={colors[i]}
+                              />
                             ))}
+                            <div className="legend-button">
+                              <i style={{ background: colors[7] }} />
+                              <span>Unallocated</span>
+                              <b>{money(t.unallocated)}</b>
+                            </div>
                           </div>
                         </div>
                       </section>
@@ -810,13 +999,54 @@ export default function Wallet({ section }: { section: string }) {
                         <div className="rows">
                           {[
                             ["Projected ceiling", cap!.projected],
+                            [
+                              "Spent",
+                              p.expenses
+                                .filter(
+                                  (e) =>
+                                    e.category === "Technology" &&
+                                    e.status === "Paid externally",
+                                )
+                                .reduce((a, e) => a + e.cents, 0),
+                            ],
+                            [
+                              "Outstanding expenses",
+                              p.expenses
+                                .filter(
+                                  (e) =>
+                                    e.category === "Technology" &&
+                                    (e.status === "Planned" ||
+                                      e.status === "Pending verification") &&
+                                    (!e.scenarioId ||
+                                      e.scenarioId === p.active),
+                                )
+                                .reduce((a, e) => a + e.cents, 0),
+                            ],
                             ["Validated ceiling", cap!.validated],
                             [
                               "Planned allocation",
                               active?.allocations.Technology || 0,
                             ],
                             [
-                              "Headroom",
+                              "Projected headroom",
+                              cap!.projected -
+                                Math.max(
+                                  active?.allocations.Technology || 0,
+                                  p.expenses
+                                    .filter(
+                                      (e) =>
+                                        e.category === "Technology" &&
+                                        e.status !== "Cancelled" &&
+                                        e.status !== "Draft" &&
+                                        (!e.scenarioId ||
+                                          e.scenarioId === p.active ||
+                                          e.status === "Paid externally"),
+                                    )
+                                    .reduce((a, e) => a + e.cents, 0),
+                                ),
+                            ],
+                            [
+                              "Validated headroom",
                               cap!.validated -
                                 p.expenses
                                   .filter(
@@ -845,32 +1075,63 @@ export default function Wallet({ section }: { section: string }) {
                         </div>
                         <a href="/funding/">Manage funding ↗</a>
                       </div>
-                      <p>
-                        Published private school schedule; first transfer
-                        depends on enrollment confirmation. Transfers must be
-                        confirmed individually.
-                      </p>
-                      <div className="timelineSteps">
-                        {[
-                          ["July 1", "25%"],
-                          ["October 1", "25%"],
-                          ["February 1", "50%"],
-                        ].map(([date, share], i) => (
-                          <div key={date}>
-                            <i />
-                            <b>{date}</b>
-                            <small>{share} scheduled</small>
+                      {pack?.scheduleStatus === "verified" ? (
+                        <>
+                          <p>
+                            Initial timing depends on enrollment confirmation.
+                            Transfers must be confirmed individually.
+                          </p>
+                          <div className="timelineSteps">
+                            {(p.kind === "home"
+                              ? [{ month: 7, share: 100 }]
+                              : pack.installments
+                            ).map((x) => (
+                              <div key={x.month}>
+                                <i />
+                                <b>
+                                  {new Date(
+                                    Number(p.year.slice(0, 4)) +
+                                      (x.month < 7 ? 1 : 0),
+                                    x.month - 1,
+                                    1,
+                                  ).toLocaleString("en", {
+                                    month: "long",
+                                    day: "numeric",
+                                  })}
+                                </b>
+                                <small>{x.share}% scheduled</small>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
+                        </>
+                      ) : (
+                        <p>
+                          Installment schedule requires confirmation for this
+                          academic year.
+                        </p>
+                      )}
                       <a href={sources.funding}>Official schedule ↗</a>
                     </section>
+                    <MonthlyTimeline profile={p} />
                     <div className="grid">
                       <section className="panel">
                         <div className="panelhead">
                           <h2>Recent activity</h2>
                           <a href="/expenses/">View ledger ↗</a>
                         </div>
+                        {p.expenses.filter(
+                          (e) => e.status === "Pending verification",
+                        ).length > 0 && (
+                          <p role="status">
+                            {
+                              p.expenses.filter(
+                                (e) => e.status === "Pending verification",
+                              ).length
+                            }{" "}
+                            expenses require verification.{" "}
+                            <a href="/expenses/">Review ledger</a>
+                          </p>
+                        )}
                         {p.expenses.length ? (
                           p.expenses
                             .slice(-5)
@@ -895,24 +1156,20 @@ export default function Wallet({ section }: { section: string }) {
                       <section className="panel">
                         <h2>Next steps</h2>
                         <p>
-                          {Object.keys(p.checks).length} of {checklist.length}{" "}
-                          tasks completed
+                          {taskCount(p)} of {19} tasks completed
                         </p>
                         <div className="meter">
                           <i
                             style={{
-                              width:
-                                (Object.keys(p.checks).length /
-                                  checklist.length) *
-                                  100 +
-                                "%",
+                              width: (taskCount(p) / 19) * 100 + "%",
                             }}
                           />
                         </div>
                         <a href="/checklists/">Open checklist ↗</a>
                         <p>
-                          2027–28 applications close March 4, 2027. Current
-                          recipients should review recertification.
+                          {pack?.application
+                            ? `Application window ${pack.application.opens} through ${pack.application.closes}. Continuing recipients should review recertification.`
+                            : "Review the applicable application or recertification guidance."}
                         </p>
                         <a href={sources.families}>Official guidance ↗</a>
                       </section>
@@ -1003,32 +1260,60 @@ export default function Wallet({ section }: { section: string }) {
                         </React.Fragment>
                       ))}
                     </div>
+                    <div
+                      className="allocation-bar"
+                      aria-label="Category allocation distribution"
+                    >
+                      {categories.map((c, i) => (
+                        <span
+                          key={c}
+                          title={c + " " + money(active.allocations[c])}
+                          style={{
+                            background: colors[i],
+                            width:
+                              (100 * active.allocations[c]) /
+                                Math.max(1, t.allocation) +
+                              "%",
+                          }}
+                        />
+                      ))}
+                    </div>
                     <h3>Unallocated: {money(t.unallocated)}</h3>
+                    <p>
+                      Technology allocation{" "}
+                      {money(active.allocations.Technology)} · Projected ceiling{" "}
+                      {money(cap!.projected)}
+                    </p>
+                    {active.allocations.Technology > cap!.projected && (
+                      <p role="alert">
+                        Technology allocation exceeds the projected ceiling.
+                        Reduce the allocation before relying on this plan.
+                      </p>
+                    )}
                     {t.unallocated < 0 && (
                       <p role="alert">Plan exceeds annual capacity.</p>
                     )}
-                    <h3>Scenario comparison</h3>
-                    {p.plans.map((x) => (
-                      <div className="rows" key={x.id}>
-                        <div>
-                          <span>{x.name}</span>
-                          <b>
-                            {money(
-                              Object.values(x.allocations).reduce(
-                                (a, b) => a + b,
-                                0,
-                              ),
-                            )}
-                          </b>
-                        </div>
-                      </div>
-                    ))}
                   </section>
+                )}
+                {section === "planner" && (
+                  <>
+                    <RuleReview profile={p} onChange={update} />
+                    <ScenarioTools profile={p} onChange={update} />
+                  </>
                 )}
                 {section === "expense-checker" && (
                   <>
                     {expenseForm || (
-                      <button onClick={() => setExpense(blankExpense())}>
+                      <button
+                        onClick={() =>
+                          setExpense({
+                            ...blankExpense(),
+                            date: p
+                              ? p.year.slice(0, 4) + "-09-01"
+                              : new Date().toISOString().slice(0, 10),
+                          })
+                        }
+                      >
                         Check a purchase
                       </button>
                     )}
@@ -1038,7 +1323,16 @@ export default function Wallet({ section }: { section: string }) {
                   <section className="panel">
                     <div className="panelhead">
                       <h2>Expense ledger</h2>
-                      <Button onClick={() => setExpense(blankExpense())}>
+                      <Button
+                        onClick={() =>
+                          setExpense({
+                            ...blankExpense(),
+                            date: p
+                              ? p.year.slice(0, 4) + "-09-01"
+                              : new Date().toISOString().slice(0, 10),
+                          })
+                        }
+                      >
                         <Plus size={16} /> Add expense
                       </Button>
                     </div>
@@ -1063,12 +1357,61 @@ export default function Wallet({ section }: { section: string }) {
                           ))}
                         </select>
                       </label>
+                      <label>
+                        Status
+                        <select
+                          aria-label="Expense status"
+                          value={statusFilter}
+                          onChange={(e) => setStatusFilter(e.target.value)}
+                        >
+                          {[
+                            "All",
+                            "Draft",
+                            "Planned",
+                            "Pending verification",
+                            "Paid externally",
+                            "Cancelled",
+                          ].map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Purchase month
+                        <input
+                          type="month"
+                          value={dateFilter}
+                          onChange={(e) => setDateFilter(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Sort
+                        <select
+                          aria-label="Sort expenses"
+                          value={sort}
+                          onChange={(e) => setSort(e.target.value)}
+                        >
+                          <option>Newest</option>
+                          <option>Oldest</option>
+                          <option>Highest amount</option>
+                        </select>
+                      </label>
                     </div>
                     {p.expenses
                       .filter(
                         (e) =>
                           e.name.toLowerCase().includes(query.toLowerCase()) &&
-                          (filter === "All" || filter === e.category),
+                          (filter === "All" || filter === e.category) &&
+                          (statusFilter === "All" ||
+                            statusFilter === e.status) &&
+                          (!dateFilter || e.date.startsWith(dateFilter)),
+                      )
+                      .sort((a, b) =>
+                        sort === "Highest amount"
+                          ? b.cents - a.cents
+                          : sort === "Oldest"
+                            ? a.date.localeCompare(b.date)
+                            : b.date.localeCompare(a.date),
                       )
                       .map((e) => (
                         <div className="entry" key={e.id}>
@@ -1082,6 +1425,33 @@ export default function Wallet({ section }: { section: string }) {
                             </p>
                           </div>
                           <b>{money(e.cents)}</b>
+                          <details>
+                            <summary>Validation details</summary>
+                            {(
+                              e.validation?.results || evaluate(p, e, e.id)
+                            ).map((r, i) => (
+                              <p key={i}>
+                                {r.status} · {r.reason}
+                              </p>
+                            ))}
+                            <p>
+                              Recorded rule version{" "}
+                              {e.validation?.version || "Not recorded"}
+                            </p>
+                            <button
+                              className="ghost"
+                              onClick={() =>
+                                update({
+                                  ...p,
+                                  expenses: p.expenses.map((x) =>
+                                    x.id === e.id ? revalidateExpense(p, x) : x,
+                                  ),
+                                })
+                              }
+                            >
+                              Revalidate with current rules
+                            </button>
+                          </details>
                           <button
                             className="ghost"
                             onClick={() => setExpense(e)}
@@ -1138,154 +1508,56 @@ export default function Wallet({ section }: { section: string }) {
                   </section>
                 )}
                 {section === "funding" && (
-                  <section className="panel">
-                    <h2>Award and transfers</h2>
-                    <p>
-                      Reference award:{" "}
-                      {reference(p.kind, p.year) === null
-                        ? "Not established"
-                        : money(reference(p.kind, p.year)!)}
-                      . Estimates are not guaranteed.
-                    </p>
-                    <div className="fields">
-                      {moneyField(
-                        "Confirmed annual award",
-                        p.award,
-                        (v) => update({ ...p, award: v }),
-                        true,
-                      )}
-                      {moneyField("Received this year", p.received, (v) =>
-                        update({ ...p, received: v || 0 }),
-                      )}
-                      {moneyField("Carryover", p.carry, (v) =>
-                        update({ ...p, carry: v || 0 }),
-                      )}
-                      {moneyField("Prior expenditure", p.priorSpent, (v) =>
-                        update({ ...p, priorSpent: v || 0 }),
-                      )}
-                    </div>
-                    <h3>Available now: {money(t.available)}</h3>
-                    <a href={sources.funding}>
-                      Official installment schedule ↗
-                    </a>
-                    <p>
-                      Scheduled transfers are not received funds. Confirm
-                      carryover eligibility with the program.
-                    </p>
-                  </section>
+                  <>
+                    <section className="panel">
+                      <h2>Award and transfers</h2>
+                      <p>
+                        Reference award:{" "}
+                        {reference(p.kind, p.year) === null
+                          ? "Not established"
+                          : money(reference(p.kind, p.year)!)}
+                        . Estimates are not guaranteed.
+                      </p>
+                      <div className="fields">
+                        {moneyField(
+                          "Confirmed annual award",
+                          p.award,
+                          (v) => update({ ...p, award: v }),
+                          true,
+                        )}
+                        {moneyField(
+                          "Starting received balance",
+                          p.received,
+                          (v) => update({ ...p, received: v || 0 }),
+                        )}
+                        {moneyField("Carryover", p.carry, (v) =>
+                          update({ ...p, carry: v || 0 }),
+                        )}
+                        {moneyField("Prior expenditure", p.priorSpent, (v) =>
+                          update({ ...p, priorSpent: v || 0 }),
+                        )}
+                      </div>
+                      <h3>Available now: {money(t.available)}</h3>
+                      <a href={sources.funding}>
+                        Official installment schedule ↗
+                      </a>
+                      <p>
+                        Scheduled transfers are not received funds. Confirm
+                        carryover eligibility with the program.
+                      </p>
+                    </section>
+                    <FundingHistory profile={p} onChange={update} />
+                  </>
                 )}
                 {section === "checklists" && (
-                  <section className="panel">
-                    <h2>
-                      Tasks · {Object.keys(p.checks).length}/{checklist.length}
-                    </h2>
-                    {checklist.map((c, i) => (
-                      <label className="check" key={c}>
-                        <input
-                          type="checkbox"
-                          checked={!!p.checks[c]}
-                          onChange={(e) => {
-                            const checks = { ...p.checks };
-                            if (e.target.checked)
-                              checks[c] = new Date().toISOString();
-                            else delete checks[c];
-                            update({ ...p, checks });
-                          }}
-                        />
-                        {c}{" "}
-                        <small>
-                          {i < 5 ? "Program steps" : "Personal checks"}
-                        </small>
-                      </label>
-                    ))}
-                    <div className="actions">
-                      <button onClick={() => window.print()}>Print</button>
-                      <button
-                        className="ghost"
-                        onClick={() => {
-                          if (confirm("Reset checklist?"))
-                            update({ ...p, checks: {} });
-                        }}
-                      >
-                        Reset
-                      </button>
-                    </div>
-                    <a href={sources.families}>Official guidance ↗</a>
-                  </section>
+                  <ChecklistWorkspace profile={p} onChange={update} />
                 )}
               </>
             )
           )}
-          {section === "rules" && (
-            <section className="panel">
-              <h2>Texas rule catalog</h2>
-              <label>
-                Search rules
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              {packs.map((pack) => (
-                <div key={pack.year}>
-                  <h3>
-                    {pack.year} · {pack.version}
-                  </h3>
-                  {pack.rules
-                    .filter((r) =>
-                      (r.description + r.reference)
-                        .toLowerCase()
-                        .includes(query.toLowerCase()),
-                    )
-                    .map((r) => (
-                      <details key={r.id}>
-                        <summary>
-                          {r.id} · {r.reference}
-                        </summary>
-                        <p>{r.description}</p>
-                        <p>
-                          {r.status} · Reviewed {pack.verified}
-                        </p>
-                        <a href={r.source}>Official source ↗</a>
-                      </details>
-                    ))}
-                </div>
-              ))}
-              <p>
-                2027–28 program funding is subject to legislative decisions;
-                reference awards are not guarantees.{" "}
-                <a href={sources.future}>Read announcement</a>
-              </p>
-            </section>
-          )}
+          {section === "rules" && <RulesWorkspace />}
           {section === "reports" && p && (
-            <section className="panel print">
-              <h2>Spend plan report</h2>
-              <p>
-                Texas · {p.year} · {kindNames[p.kind]} · tx-1 ·{" "}
-                {new Date().toLocaleDateString()}
-              </p>
-              {categories.map((c) => (
-                <div className="rows" key={c}>
-                  <div>
-                    <span>{c}</span>
-                    <b>{money(t?.plan?.allocations[c] || 0)}</b>
-                  </div>
-                </div>
-              ))}
-              <h3>Unallocated {money(t?.unallocated || 0)}</h3>
-              <a href={sources.statute}>Texas Education Code §29.359</a>
-              <div className="actions">
-                <button onClick={() => window.print()}>Print / PDF</button>
-                <button
-                  onClick={() =>
-                    download("expenses.csv", expenseCsv(p.expenses), "text/csv")
-                  }
-                >
-                  Export ledger CSV
-                </button>
-              </div>
-            </section>
+            <ReportWorkspace profile={p} download={download} />
           )}
           {section === "settings" && (
             <section className="panel">
@@ -1301,6 +1573,7 @@ export default function Wallet({ section }: { section: string }) {
                       const n = {
                         ...structuredClone(x),
                         id: uid(),
+                        studentGroupId: uid(),
                         nickname: x.nickname + " copy",
                         archived: false,
                       };
@@ -1370,12 +1643,23 @@ export default function Wallet({ section }: { section: string }) {
                 className="ghost"
                 onClick={() => {
                   if (confirm("Delete all local data?"))
-                    void db.profiles.clear().then(() => (location.href = "/"));
+                    void db.profiles.clear().then(() => {
+                      localStorage.removeItem("selected");
+                      localStorage.removeItem("theme");
+                      localStorage.removeItem("initialized");
+                      location.href = "/";
+                    });
                 }}
               >
                 Delete all local data
               </button>
             </section>
+          )}
+          {p && t && (t.available < 0 || t.unallocated < 0) && (
+            <p role="alert" className="result">
+              Recorded spending or allocations exceed available funding. Review
+              the funding and expense records.
+            </p>
           )}
           {notice && (
             <p role="status">

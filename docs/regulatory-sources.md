@@ -1,3 +1,5 @@
 # Regulatory sources
 
 Reviewed December 19, 2026. [Texas Education Code §29.359](https://tcss.legis.texas.gov/docs/ED/htm/ED.29.htm) specifies categories, the technology limit and related person restriction. [Family guidance](https://educationfreedom.texas.gov/families/) describes reference awards and eligibility. [Funding timelines](https://educationfreedom.texas.gov/newsupdates/funding-timelines-and-installments/) describe installments. [2027–28 funding](https://educationfreedom.texas.gov/newsupdates/2027-28-funding-will-be-decided-by-the-legislature/) remains subject to legislative decisions. Confirm current guidance before spending.
+
+The [special education guidance](https://educationfreedom.texas.gov/newsupdates/special-education-funding/) explains why the maximum is not an individual award. The 2027–28 reference amount is published in family guidance, while the funding announcement notes legislative dependence. The future installment schedule remains marked for manual verification.

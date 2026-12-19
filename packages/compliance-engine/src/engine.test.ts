@@ -11,6 +11,9 @@ const expense = (n: number): Expense => ({
   id: "one",
   name: "Test",
   category: "Technology",
+  subcategory: "Hardware",
+  relationship: "none",
+  technologyEvidence: "required",
   cents: n,
   status: "Planned",
   date: "2026-09-01",
@@ -81,9 +84,9 @@ describe("validation", () => {
   });
   it("checks available funds and year", () => {
     const p = { ...profile(), received: 0, year: "unsupported" };
-    expect(evaluate(p, expense(1)).map((r) => r.status)).toContain(
-      "Insufficient available funding",
-    );
+    expect(
+      evaluate({ ...p, year: "2026-27" }, expense(1)).map((r) => r.status),
+    ).toContain("Insufficient available funding");
     expect(evaluate(p, expense(1)).map((r) => r.status)).toContain(
       "Requires verification",
     );

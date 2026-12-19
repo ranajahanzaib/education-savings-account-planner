@@ -640,3 +640,158 @@ footer {
 .dialog-content h2 {
   margin-bottom: 8px;
 }
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.month-grid > div {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+}
+.month-grid small {
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .month-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.legend-button {
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 0;
+  min-height: 30px;
+  font-size: 13px;
+  text-align: left;
+  font-weight: 500;
+}
+.legend-button span {
+  flex: 1;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 16px;
+  text-align: left;
+}
+th,
+td {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-weight: 650;
+}
+.desktop-toggle {
+  min-height: 36px;
+  padding: 8px;
+  margin-right: 12px;
+}
+header .crumb {
+  margin-right: auto;
+}
+.collapsed .sidebar {
+  width: 74px;
+  padding: 22px 10px;
+}
+.collapsed .brand {
+  padding: 0 4px 24px;
+}
+.collapsed .brand > div:nth-child(2),
+.collapsed .navlabel,
+.collapsed .sidebarfoot div {
+  display: none;
+}
+.collapsed nav a {
+  font-size: 0;
+  justify-content: center;
+  gap: 0;
+}
+.collapsed .sidebarfoot {
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .desktop-toggle {
+    display: none;
+  }
+  .collapsed .sidebar.open {
+    width: 245px;
+  }
+  .collapsed .sidebar.open nav a {
+    font-size: 15px;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+  .collapsed .sidebar.open .brand > div:nth-child(2) {
+    display: block;
+  }
+}
+.chart .recharts-wrapper {
+  max-width: 100%;
+  margin: auto;
+}
+.chart .recharts-surface {
+  max-width: 100%;
+}
+@media (max-width: 720px) {
+  header {
+    height: auto;
+    min-height: 62px;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .toptools {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .toptools select {
+    width: 100%;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .toptools select[aria-label="Student profile"] {
+    grid-column: 1 / -1;
+  }
+  .sidebar,
+  .sidebar.open {
+    top: 104px;
+    height: calc(100dvh - 104px);
+  }
+  .chart {
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+  }
+  .chartrow {
+    align-items: stretch;
+  }
+}
+.allocation-bar {
+  height: 14px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  background: var(--raised);
+  margin: 16px 0;
+}
+.allocation-bar span {
+  display: block;
+  height: 100%;
+}

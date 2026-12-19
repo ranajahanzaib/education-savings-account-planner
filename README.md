@@ -11,7 +11,13 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the URL printed by Next.js. The initial dashboard includes clearly labeled synthetic profiles; use **Clear demo** to start setup. Browser data stays on this device and can be lost when browser storage is cleared. Export a backup from Settings.
+Open the URL printed by Next.js. The initial screen offers **Start setup** and an optional **Explore sample profile** action. Sample profiles are labeled synthetic and can be cleared from the dashboard. Browser data stays on this device and can be lost when browser storage is cleared. Export a backup from Settings.
+
+## Preview
+
+![Desktop dashboard with synthetic data](docs/screenshots/desktop.png)
+
+[Mobile dashboard](docs/screenshots/mobile.png)
 
 ## Commands
 
@@ -40,6 +46,8 @@ Rules are informational and require confirmation of provider approval and applic
 - [Family guidance](https://educationfreedom.texas.gov/families/)
 - [Funding schedule](https://educationfreedom.texas.gov/newsupdates/funding-timelines-and-installments/)
 - [2027–28 funding announcement](https://educationfreedom.texas.gov/newsupdates/2027-28-funding-will-be-decided-by-the-legislature/)
+
+For a local production preview, run `pnpm build` followed by `pnpm preview`. The preview listens on port 3107. Set `PORT` to choose another port.
 
 ## Cloudflare Workers
 

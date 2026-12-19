@@ -8,6 +8,18 @@ const alloc = z.object(
     typeof amount
   >,
 );
+const snapshot = z.object({
+  version: z.string(),
+  evaluatedAt: z.string(),
+  results: z.array(
+    z.object({
+      status: z.string(),
+      reason: z.string(),
+      ruleId: z.string(),
+      source: z.string(),
+    }),
+  ),
+});
 const expense = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -26,6 +38,15 @@ const expense = z.object({
   condition: z.boolean(),
   related: z.boolean(),
   receipt: z.string(),
+  subcategory: z.string().optional(),
+  providerVerifiedAt: z.string().optional(),
+  coverageConfirmed: z.boolean().optional(),
+  educationalPurpose: z.boolean().optional(),
+  technologyEvidence: z.enum(["required", "prescribed", "unknown"]).optional(),
+  relationship: z.enum(["none", "prohibited", "unknown"]).optional(),
+  scenarioId: z.string().optional(),
+  validation: snapshot.optional(),
+  validationHistory: z.array(snapshot).optional(),
 });
 const plan = z.object({
   id: z.string().min(1),
@@ -37,12 +58,27 @@ const profile = z
   .object({
     id: z.string().min(1),
     nickname: z.string(),
+    state: z.literal("TX").optional(),
+    studentGroupId: z.string().optional(),
     kind: z.enum(["standard", "iep", "home"]),
     year: z.enum(["2026-27", "2027-28"]),
     award: amount.nullable(),
     received: amount,
     carry: amount,
     priorSpent: amount,
+    fundingStatus: z
+      .enum(["Estimated", "Confirmed", "Receiving transfers"])
+      .optional(),
+    fundingEntries: z
+      .array(
+        z.object({
+          id: z.string(),
+          date: z.string(),
+          amount: z.number().int().safe(),
+          note: z.string(),
+        }),
+      )
+      .optional(),
     plans: z.array(plan).min(1),
     active: z.string(),
     expenses: z.array(expense),

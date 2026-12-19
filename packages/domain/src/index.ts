@@ -1,3 +1,4 @@
+import { packs } from "../../program-rules/src";
 export type Kind = "standard" | "iep" | "home";
 export type Category =
   | "Tuition"
@@ -33,6 +34,20 @@ export type Expense = {
   condition: boolean;
   related: boolean;
   receipt: string;
+  subcategory?: string;
+  providerVerifiedAt?: string;
+  coverageConfirmed?: boolean;
+  educationalPurpose?: boolean;
+  technologyEvidence?: "required" | "prescribed" | "unknown";
+  relationship?: "none" | "prohibited" | "unknown";
+  scenarioId?: string;
+  validation?: ValidationSnapshot;
+  validationHistory?: ValidationSnapshot[];
+};
+export type ValidationSnapshot = {
+  version: string;
+  evaluatedAt: string;
+  results: { status: string; reason: string; ruleId: string; source: string }[];
 };
 export type Plan = {
   id: string;
@@ -40,15 +55,25 @@ export type Plan = {
   allocations: Record<Category, number>;
   version: string;
 };
+export type FundingEntry = {
+  id: string;
+  date: string;
+  amount: number;
+  note: string;
+};
 export type Profile = {
   id: string;
   nickname: string;
+  state?: string;
+  studentGroupId?: string;
   kind: Kind;
   year: string;
   award: number | null;
   received: number;
   carry: number;
   priorSpent: number;
+  fundingEntries?: FundingEntry[];
+  fundingStatus?: "Estimated" | "Confirmed" | "Receiving transfers";
   plans: Plan[];
   active: string;
   expenses: Expense[];
@@ -58,16 +83,14 @@ export type Profile = {
 };
 export const emptyAlloc = (): Record<Category, number> =>
   Object.fromEntries(categories.map((c) => [c, 0])) as Record<Category, number>;
-export const reference = (kind: Kind, year: string) =>
-  kind === "home"
-    ? 200000
-    : kind === "iep"
-      ? null
-      : year === "2026-27"
-        ? 1047400
-        : year === "2027-28"
-          ? 1067300
-          : null;
+export const reference = (kind: Kind, year: string) => {
+  const pack = packs.find((p) => p.state === "TX" && p.year === year);
+  return !pack || kind === "iep"
+    ? null
+    : kind === "home"
+      ? pack.awards.home
+      : pack.awards.standard;
+};
 export const money = (c: number) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -90,6 +113,8 @@ export function makeProfile(
   return {
     id,
     nickname: nickname || "Student",
+    state: "TX",
+    studentGroupId: id,
     kind,
     year,
     award: null,
@@ -101,7 +126,7 @@ export function makeProfile(
         id: "initial",
         name: "Custom plan",
         allocations: emptyAlloc(),
-        version: "tx-1",
+        version: "tx-2",
       },
     ],
     active: "initial",
@@ -109,6 +134,15 @@ export function makeProfile(
     checks: {},
     archived: false,
   };
+}
+export const receivedTotal = (p: Profile) =>
+  p.received +
+  (p.fundingEntries || []).reduce((sum, entry) => sum + entry.amount, 0);
+export function inActiveScenario(p: Profile, e: Expense) {
+  return (
+    e.status === "Paid externally" ||
+    (e.scenarioId || p.plans[0]?.id) === p.active
+  );
 }
 export function totals(p: Profile) {
   const plan = p.plans.find((x) => x.id === p.active) || p.plans[0];
@@ -119,7 +153,9 @@ export function totals(p: Profile) {
       .reduce((a, e) => a + e.cents, 0);
   const planned = p.expenses
     .filter(
-      (e) => e.status === "Planned" || e.status === "Pending verification",
+      (e) =>
+        (e.status === "Planned" || e.status === "Pending verification") &&
+        inActiveScenario(p, e),
     )
     .reduce((a, e) => a + e.cents, 0);
   const allocation = categories.reduce(
@@ -135,6 +171,7 @@ export function totals(p: Profile) {
           .filter(
             (e) =>
               e.category === c &&
+              inActiveScenario(p, e) &&
               ["Planned", "Pending verification", "Paid externally"].includes(
                 e.status,
               ),
@@ -148,7 +185,7 @@ export function totals(p: Profile) {
     spent,
     planned,
     allocation,
-    available: p.received + p.carry - spent,
+    available: receivedTotal(p) + p.carry - spent,
     unallocated:
       (p.award ?? reference(p.kind, p.year) ?? 0) +
       p.carry -
