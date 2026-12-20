@@ -10,7 +10,8 @@
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "preview": "node scripts/preview.mjs",
-    "test:rules": "vitest run packages/program-rules/src/packs.test.ts"
+    "test:rules": "vitest run packages/program-rules/src/packs.test.ts",
+    "check:secrets": "node scripts/check-secrets.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
