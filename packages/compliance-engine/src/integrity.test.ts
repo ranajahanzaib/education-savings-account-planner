@@ -1,12 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   makeProfile,
-  totals,
   receivedTotal,
+  totals,
   type Expense,
 } from "../../domain/src";
-import { evaluate, ceilings } from "./index";
 import { backupSchema } from "../../storage/src/backup";
+import { ceilings, evaluate } from "./index";
 const base = () => ({
   ...makeProfile("A", "standard", "2026-27"),
   award: 1047400,

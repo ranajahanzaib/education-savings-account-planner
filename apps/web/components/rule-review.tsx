@@ -1,9 +1,9 @@
 "use client";
-import { type Profile, inActiveScenario } from "../../../packages/domain/src";
 import {
   evaluate,
   revalidateExpense,
 } from "../../../packages/compliance-engine/src";
+import { type Profile, inActiveScenario } from "../../../packages/domain/src";
 import { packs } from "../../../packages/program-rules/src";
 export function RuleReview({
   profile: p,

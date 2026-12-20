@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
+import { money } from "../../../packages/domain/src";
 import { packs, sources } from "../../../packages/program-rules/src";
 import { eligibility } from "../../../packages/program-rules/src/categories";
-import { money } from "../../../packages/domain/src";
 export function RulesWorkspace() {
   const [query, setQuery] = useState(""),
     [year, setYear] = useState("2026-27"),

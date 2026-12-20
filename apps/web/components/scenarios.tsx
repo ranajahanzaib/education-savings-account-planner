@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ceilings } from "../../../packages/compliance-engine/src";
 import {
   categories,
   emptyAlloc,
@@ -7,10 +8,9 @@ import {
   reference,
   totals,
   uid,
-  type Profile,
   type Plan,
+  type Profile,
 } from "../../../packages/domain/src";
-import { ceilings } from "../../../packages/compliance-engine/src";
 export function ScenarioTools({
   profile: p,
   onChange,

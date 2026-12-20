@@ -1,8 +1,8 @@
-import "fake-indexeddb/auto";
 import Dexie from "dexie";
-import { it, expect } from "vitest";
-import { WalletDB } from "./index";
+import "fake-indexeddb/auto";
+import { expect, it } from "vitest";
 import { makeProfile } from "../../domain/src";
+import { WalletDB } from "./index";
 it("upgrades legacy profiles without rewriting recorded rule versions", async () => {
   const name = "migration-test";
   const old = new Dexie(name);

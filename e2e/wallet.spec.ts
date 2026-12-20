@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
 test("dashboard and navigation", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Explore sample profile" }).click();
@@ -124,12 +124,12 @@ test("export, reset and restore a backup", async ({ page }) => {
   await page.getByRole("button", { name: "Delete all local data" }).click();
   await page.getByRole("link", { name: "Settings" }).click();
   page.once("dialog", (d) => d.accept());
-  await page
-    .getByLabel("Restore backup")
-    .setInputFiles({
-      name: "backup.json",
-      mimeType: "application/json",
-      buffer: data,
-    });
-  await expect(page.getByLabel("Student profile")).toContainText("Demo · Private school");
+  await page.getByLabel("Restore backup").setInputFiles({
+    name: "backup.json",
+    mimeType: "application/json",
+    buffer: data,
+  });
+  await expect(page.getByLabel("Student profile")).toContainText(
+    "Demo · Private school",
+  );
 });

@@ -1,15 +1,15 @@
 "use client";
 import { useState } from "react";
+import { ceilings, evaluate } from "../../../packages/compliance-engine/src";
 import {
   categories,
   money,
-  totals,
   receivedTotal,
+  totals,
   type Profile,
 } from "../../../packages/domain/src";
-import { evaluate, ceilings } from "../../../packages/compliance-engine/src";
-import { sources, packs } from "../../../packages/program-rules/src";
-import { expenseCsv, csvCell } from "../../../packages/reporting/src";
+import { packs, sources } from "../../../packages/program-rules/src";
+import { csvCell, expenseCsv } from "../../../packages/reporting/src";
 export function ReportWorkspace({
   profile: p,
   download,

@@ -1,10 +1,10 @@
 "use client";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
-  money,
-  inActiveScenario,
-  type Profile,
   type Category,
+  inActiveScenario,
+  money,
+  type Profile,
   totals,
 } from "../../../packages/domain/src";
 export function CategoryDetail({

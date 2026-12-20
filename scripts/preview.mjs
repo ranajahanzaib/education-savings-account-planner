@@ -1,6 +1,6 @@
-import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
-import { resolve, extname, sep } from "node:path";
+import { createServer } from "node:http";
+import { extname, resolve, sep } from "node:path";
 const root = resolve("apps/web/out");
 const types = {
   ".html": "text/html; charset=utf-8",

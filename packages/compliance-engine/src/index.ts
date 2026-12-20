@@ -1,10 +1,10 @@
 import {
-  totals,
-  type Profile,
-  type Expense,
-  reference,
-  receivedTotal,
   inActiveScenario,
+  receivedTotal,
+  reference,
+  totals,
+  type Expense,
+  type Profile,
 } from "../../domain/src";
 import { packs, statute } from "../../program-rules/src";
 export function evaluate(p: Profile, e: Expense, excludeId?: string) {

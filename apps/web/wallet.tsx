@@ -1,65 +1,65 @@
 "use client";
+import { format, parseISO } from "date-fns";
 import React, { useEffect, useState } from "react";
-import { RuleReview } from "./components/rule-review";
-import { RulesWorkspace } from "./components/rules-workspace";
-import { ScenarioTools } from "./components/scenarios";
+import { useForm } from "react-hook-form";
 import { CategoryDetail } from "./components/category-detail";
 import {
   ChecklistWorkspace,
   taskCount,
 } from "./components/checklist-workspace";
-import { ReportWorkspace } from "./components/report-workspace";
 import { FundingHistory, MonthlyTimeline } from "./components/funding-history";
-import { useForm } from "react-hook-form";
-import { format, parseISO } from "date-fns";
+import { ReportWorkspace } from "./components/report-workspace";
+import { RuleReview } from "./components/rule-review";
+import { RulesWorkspace } from "./components/rules-workspace";
+import { ScenarioTools } from "./components/scenarios";
 
-import { Button } from "./components/ui/button";
-import { ConfirmDialog } from "./components/ui/confirm-dialog";
 import {
-  LayoutDashboard,
-  SlidersHorizontal,
-  ReceiptText,
-  ScanSearch,
-  Wallet as WalletIcon,
-  ListChecks,
+  ArrowUpRight,
   BookOpen,
   FileBarChart,
-  Settings,
-  Plus,
-  ArrowUpRight,
-  ShieldCheck,
+  LayoutDashboard,
+  ListChecks,
   Menu,
   PanelLeftClose,
+  Plus,
+  ReceiptText,
+  ScanSearch,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Wallet as WalletIcon,
 } from "lucide-react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { Cell, Pie, PieChart, Tooltip } from "recharts";
+import {
+  ceilings,
+  evaluate,
+  revalidateExpense,
+} from "../../packages/compliance-engine/src";
 import {
   categories,
+  cents,
   emptyAlloc,
   makeProfile,
   money,
-  cents,
-  reference,
   receivedTotal,
+  reference,
   totals,
   uid,
-  type Profile,
-  type Kind,
-  type Expense,
   type Category,
+  type Expense,
+  type Kind,
+  type Profile,
 } from "../../packages/domain/src";
+import { packs, sources } from "../../packages/program-rules/src";
+import { eligibility } from "../../packages/program-rules/src/categories";
 import {
   db,
-  saveProfile,
   recoverPendingWrites,
+  saveProfile,
 } from "../../packages/storage/src";
 import { backupSchema } from "../../packages/storage/src/backup";
-import {
-  evaluate,
-  ceilings,
-  revalidateExpense,
-} from "../../packages/compliance-engine/src";
-import { eligibility } from "../../packages/program-rules/src/categories";
-import { packs, sources } from "../../packages/program-rules/src";
+import { Button } from "./components/ui/button";
+import { ConfirmDialog } from "./components/ui/confirm-dialog";
 const nav = [
   ["dashboard", "Dashboard", LayoutDashboard],
   ["planner", "Spend planner", SlidersHorizontal],

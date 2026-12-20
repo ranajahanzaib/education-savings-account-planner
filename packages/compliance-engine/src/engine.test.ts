@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { makeProfile, cents, totals, type Expense } from "../../domain/src";
-import { evaluate, ceilings } from "./index";
+import { describe, expect, it } from "vitest";
+import { cents, makeProfile, totals, type Expense } from "../../domain/src";
 import { backupSchema } from "../../storage/src/backup";
+import { ceilings, evaluate } from "./index";
 const profile = () => ({
   ...makeProfile("Test", "standard", "2026-27"),
   award: 1047400,
