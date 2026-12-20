@@ -1,5 +1,4 @@
 import Dexie from "dexie";
-import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
 import { makeProfile } from "../../domain/src";
 import { WalletDB } from "./index";
