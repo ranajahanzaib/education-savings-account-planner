@@ -1,46 +1,34 @@
-## Contributing
+# Contributing
 
-We welcome contributions of all kinds to improve this project! Here's how you can get involved:
+Contributions to the planner are welcome. Bug reports, documentation improvements and code changes can be submitted through GitHub.
 
-1. **Fork the Repository**: Start by forking the repository to your GitHub account.
+## Report a problem
 
-2. **Clone Your Fork**: Clone the forked repository to your local machine:
+Open an issue with the steps to reproduce the problem, the expected result and the observed result. Include the browser and operating system when relevant. Remove student information, financial details and other private data from examples and screenshots.
 
-   ```bash
-   git clone <repo_url>
-   cd repo_dir
-   ```
+For security vulnerabilities, follow the [security policy](.github/SECURITY.md).
 
-3. **Create a Branch**: Create a new branch for your feature or bug fix:
+## Develop locally
 
-   ```bash
-   git checkout -b feature-name
-   ```
+Install Node.js 22 and pnpm 10, then run the following commands from the repository root.
 
-4. **Make Changes**: Make your changes to the codebase. Be sure to follow existing code style and conventions.
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-5. **Commit Changes**: Commit your changes with a clear and descriptive message:
+Before submitting a pull request, run the checks relevant to the change.
 
-   ```bash
-   git commit -m "Add detailed description of the changes"
-   ```
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
 
-6. **Push Changes**: Push your changes to your fork:
+## Submit a change
 
-   ```bash
-   git push origin feature-name
-   ```
+Create a branch from the default branch and open a pull request describing the change and its purpose. Include tests for changes to calculations, rule evaluation or storage. Cite official sources when updating program rules and record their verification dates.
 
-7. **Submit a Pull Request**: Open a pull request from your branch to the main repository's branch. Include a detailed description of your changes and the problem they solve.
-
-8. **Review and Feedback**: Participate in the review process. Make any requested changes, and your contribution will be merged!
-
-### Guidelines
-
-- Ensure your code follows the existing style and conventions.
-- Include tests for any new functionality or bug fixes.
-- Write clear, concise commit messages and pull request descriptions.
-
-### Issues
-
-Feel free to report bugs or suggest enhancements by creating an issue. Be sure to include detailed information about the problem and, if possible, steps to reproduce it.
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).

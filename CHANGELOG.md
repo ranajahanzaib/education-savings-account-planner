@@ -1,7 +1,12 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+Changes to the planner are recorded here.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## Unreleased
 
-## [Unreleased]
+### Added
+
+- Local profiles, spending scenarios, expense checks and funding history.
+- Texas program rule references and versioned rule review.
+- Printable reports, CSV exports and JSON backup restoration.
+- Responsive layouts, theme preferences and accessibility checks.

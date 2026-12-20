@@ -1,9 +1,11 @@
-# Security Policy
+# Security policy
 
-## Reporting a Vulnerability
+## Report a vulnerability
 
-Please do not report security vulnerabilities through public GitHub issues.
+Use GitHub's private [Security Advisories](../../security/advisories/new) reporting channel. Include the affected version, reproduction steps and potential impact. Use synthetic data when reproducing issues.
 
-Instead, report them via GitHub's private [Security Advisories](../../security/advisories/new) feature. Include as much detail as possible: a description of the issue, steps to reproduce, and potential impact.
+Please keep vulnerability details out of public issues until the report has been reviewed. If private reporting is unavailable, contact the repository owners through a private channel listed on their GitHub profiles.
 
-You can expect an acknowledgment within 48 hours and a resolution timeline once the issue is confirmed.
+## Data handling
+
+The application stores profiles and expenses in the browser. Avoid including real student records, credentials or financial information in reports and attachments.
