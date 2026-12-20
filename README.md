@@ -2,6 +2,15 @@
 
 A local first education funding planning workspace for Texas Education Freedom Accounts. Plan spending, check conditions, track recorded transfers and expenses, and export reports. Independent software; results are not government approval. No payments, submissions or reimbursements are supported.
 
+![Dashboard with a synthetic profile showing balances and spending](docs/screenshots/overview.png)
+
+## Screenshots
+
+- [Spend planner with a duplicated scenario](docs/screenshots/planner.png)
+- [Mobile dashboard](docs/screenshots/mobile.png)
+
+Screenshots use the built-in synthetic sample profile.
+
 ## Start
 
 Requires Node.js 22 and pnpm 10.
@@ -13,15 +22,10 @@ pnpm dev
 
 Open the URL printed by Next.js. The initial screen offers **Start setup** and an optional **Explore sample profile** action. Sample profiles are labeled synthetic and can be cleared from the dashboard. Browser data stays on this device and can be lost when browser storage is cleared. Export a backup from Settings.
 
-## Preview
-
-![Desktop dashboard with synthetic data](docs/screenshots/desktop.png)
-
-[Mobile dashboard](docs/screenshots/mobile.png)
-
 ## Commands
 
 ```sh
+pnpm check:secrets
 pnpm lint
 pnpm typecheck
 pnpm test
@@ -32,7 +36,7 @@ pnpm test:e2e
 
 ## Architecture
 
-The static Next.js application lives in `apps/web`. Pure calculations and profile types are in `packages/domain`; rule definitions and source references are in `packages/program-rules`; checks are in `packages/compliance-engine`. Dexie and backup validation live in `packages/storage`. All profile information stays in IndexedDB. No analytics or remote data service is used.
+The static Next.js application lives in `apps/web`. Pure calculations and profile types are in `packages/domain`; rule definitions and source references are in `packages/program-rules`; checks are in `packages/compliance-engine`. Dexie and backup validation live in `packages/storage`. Profile information is stored in IndexedDB, with pending edits briefly journaled in session storage. No analytics or remote data service is used.
 
 ## Methodology and limits
 
@@ -63,4 +67,16 @@ The Next.js export is in `apps/web/out`. Wrangler uploads static assets and serv
 
 Do not enter legal names, diagnoses, government identifiers or sensitive documents. Local browser storage is not a secure document vault. Backups contain the profile and expense information you entered; store them securely. Deleting local data is permanent.
 
-Further details: [architecture](docs/architecture.md), [sources](docs/regulatory-sources.md), [rules](docs/rule-authoring.md), [calculations](docs/calculation-methodology.md), [privacy](docs/privacy.md), [deployment](docs/deployment.md).
+Further details [architecture](docs/architecture.md), [sources](docs/regulatory-sources.md), [rules](docs/rule-authoring.md), [calculations](docs/calculation-methodology.md), [privacy](docs/privacy.md), [deployment](docs/deployment.md).
+
+## License & Custom Work
+
+[![Hire me](https://img.shields.io/badge/Open%20to%20work-work%40withrana.com-brightgreen)](mailto:work@withrana.com) [![LinkedIn](https://img.shields.io/badge/LinkedIn-workwithrana-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/workwithrana)
+[![Upwork](https://img.shields.io/badge/Upwork-Hire%20Me-14A800?style=flat&logo=upwork&logoColor=white)](https://www.upwork.com/freelancers/~01bbcf6edb91a8df5f)
+[![Contra](https://img.shields.io/badge/Contra-Hire%20Me-000000?style=flat)](https://contra.com/ranajahanzaib/)
+
+**License:** MIT, see [LICENSE](LICENSE). Free for personal, academic, and commercial use.
+
+**Author:** Rana Jahanzaib
+
+**Need this built for your stack?** Email me what you’re working on: work@withrana.com
