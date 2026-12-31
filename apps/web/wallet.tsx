@@ -1631,6 +1631,11 @@ export default function Wallet({ section }: { section: string }) {
                       );
                       if (confirm("Import and overwrite matching profiles?")) {
                         await db.profiles.bulkPut(obj.profiles as Profile[]);
+                        const firstProfile = obj.profiles.find(
+                          (profile) => !profile.archived,
+                        );
+                        if (firstProfile)
+                          localStorage.setItem("selected", firstProfile.id);
                         location.reload();
                       }
                     } catch {
