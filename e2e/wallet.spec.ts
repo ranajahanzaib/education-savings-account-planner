@@ -124,11 +124,13 @@ test("export, reset and restore a backup", async ({ page }) => {
   await page.getByRole("button", { name: "Delete all local data" }).click();
   await page.getByRole("link", { name: "Settings" }).click();
   page.once("dialog", (d) => d.accept());
+  const restoredPageLoad = page.waitForEvent("load");
   await page.getByLabel("Restore backup").setInputFiles({
     name: "backup.json",
     mimeType: "application/json",
     buffer: data,
   });
+  await restoredPageLoad;
   await expect(page.getByLabel("Student profile")).toContainText(
     "Demo · Private school",
   );
